@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Usage Counter</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #f4f7f9;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 2.5rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-top: 0;
+            font-size: 1.75rem;
+        }
+        .section {
+            margin-bottom: 1.5rem;
+        }
+        input, button {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            font-size: 1rem;
+            transition: all 0.2s ease;
+            box-sizing: border-box;
+        }
+        input {
+            margin-bottom: 1rem;
+        }
+        button {
+            cursor: pointer;
+            background-color: #3498db;
+            color: white;
+            border: none;
+        }
+        button:hover:not(:disabled) {
+            background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+        .button-group button {
+            flex-grow: 1;
+        }
+        .display {
+            background-color: #ecf0f1;
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #34495e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 80px;
+        }
+        .status {
+            margin-top: 1.5rem;
+            color: #e74c3c;
+            font-size: 0.9rem;
+            min-height: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>API Counter</h1>
+
+        <div class="section">
+            <input type="text" id="nameInput" placeholder="Enter your name">
+            <button id="startButton">Start</button>
+        </div>
+
+        <div class="section">
+            <div class="display" id="countDisplay">0</div>
+        </div>
+
+        <div class="section button-group">
+            <button id="incrementButton" disabled>Increment</button>
+            <button id="refreshButton" disabled>Refresh</button>
+            <button id="forgetButton" disabled>Forget</button>
+        </div>
+
+        <div class="status" id="statusMessage"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const API_URL = 'https://api.magiqspark.com/counter/';
+
+            const nameInput = document.getElementById('nameInput');
+            const startButton = document.getElementById('startButton');
+            const incrementButton = document.getElementById('incrementButton');
+            const refreshButton = document.getElementById('refreshButton');
+            const forgetButton = document.getElementById('forgetButton');
+            const countDisplay = document.getElementById('countDisplay');
+            const statusMessage = document.getElementById('statusMessage');
+
+            let userName = null;
+
+            // --- UI State Management ---
+            function updateUIState() {
+                const nameIsSet = userName !== null;
+                nameInput.disabled = nameIsSet;
+                startButton.disabled = nameIsSet;
+                incrementButton.disabled = !nameIsSet;
+                refreshButton.disabled = !nameIsSet;
+                forgetButton.disabled = !nameIsSet;
+            }
+
+            function showStatus(message) {
+                statusMessage.textContent = message;
+            }
+
+            // --- API Calls ---
+            async function postIncrement() {
+                try {
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ name: userName })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Failed to increment counter.');
+                    }
+                } catch (error) {
+                    showStatus('Failed to perform action.');
+                }
+            }
+
+            async function getCount() {
+                try {
+                    const response = await fetch(API_URL + '?name=' + encodeURIComponent(userName));
+                    if (!response.ok) {
+                        throw new Error('Failed to fetch count.');
+                    }
+                    const data = await response.json();
+                    countDisplay.textContent = data.count;
+                } catch (error) {
+                    showStatus('Failed to retrieve count.');
+                }
+            }
+
+            async function startSession() {
+                if (!nameInput.value) {
+                    showStatus('Name is required to start.');
+                    return;
+                }
+                userName = nameInput.value;
+                showStatus('');
+                await postIncrement();
+                await getCount();
+                updateUIState();
+            }
+
+            async function incrementSession() {
+                await postIncrement();
+                await getCount();
+            }
+
+            async function refreshSession() {
+                await getCount();
+            }
+
+            function forgetSession() {
+                userName = null;
+                nameInput.value = '';
+                countDisplay.textContent = '0';
+                showStatus('');
+                updateUIState();
+            }
+
+            // --- Event Listeners ---
+            startButton.addEventListener('click', startSession);
+            incrementButton.addEventListener('click', incrementSession);
+            refreshButton.addEventListener('click', refreshSession);
+            forgetButton.addEventListener('click', forgetSession);
+            nameInput.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter') {
+                    startSession();
+                }
+            });
+
+            // --- Initial Load Logic ---
+            const urlParams = new URLSearchParams(window.location.search);
+            const initialName = urlParams.get('name');
+            if (initialName) {
+                nameInput.value = initialName;
+                startSession();
+            } else {
+                updateUIState();
+            }
+        });
+    </script>
+
+</body>
+</html>
